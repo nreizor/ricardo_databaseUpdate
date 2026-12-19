@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Вход — Рикардо одобряет</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Фон с Рикардо -->
+  <div class="ricardo-bg" id="ricardoBg" title="Наведи на Рикардо 👇">
+    <img src="ricardo.gif" alt="Ricardo Milos" class="ricardo-img" id="ricardoImg" />
+  </div>
+
+  <!-- Затемнение фона -->
+  <div class="overlay"></div>
+
+  <!-- Карточка авторизации -->
+  <main class="login-card" id="loginCard" style="position:relative; z-index:10; color:#fff;">
+    <div class="logo">
+      <div class="logo-mark">R</div>
+      <h1 style="color:#fff !important;">Добро пожаловать</h1>
+      <p class="subtitle" style="color:#ddd !important;">Войдите, чтобы продолжить танцевать</p>
+    </div>
+
+    <div class="email-login">
+      <input type="email" id="email" placeholder="Эл. почта" required 
+        style="color:#fff !important; background:rgba(255,255,255,0.15) !important; border:1px solid #888 !important;" />
+      <input type="password" id="password" placeholder="Пароль (мин. 6 символов)" required 
+        style="color:#fff !important; background:rgba(255,255,255,0.15) !important; border:1px solid #888 !important;" />
+      
+      <div class="email-actions">
+        <button class="btn btn-primary" id="btnLogin" style="color:#fff !important; background:#e53935 !important;">Войти</button>
+        <button class="btn btn-secondary" id="btnRegister" style="color:#fff !important; background:#444 !important; border:1px solid #999 !important;">Регистрация</button>
+      </div>
+    </div>
+
+    <div class="divider">
+      <span style="color:#ccc !important;">или войти через</span>
+    </div>
+
+    <div class="social-buttons" id="socialButtons">
+      <button class="btn btn-google" data-provider="Google" style="color:#fff !important; background:#333 !important;">
+        <span style="color:#fff !important;">Войти через Google</span>
+      </button>
+      <button class="btn btn-apple" data-provider="Apple" style="color:#fff !important; background:#333 !important;">
+        <span style="color:#fff !important;">Войти через Apple</span>
+      </button>
+      <button class="btn btn-github" data-provider="GitHub" style="color:#fff !important; background:#333 !important;">
+        <span style="color:#fff !important;">Войти через GitHub</span>
+      </button>
+    </div>
+
+    <p class="footnote" style="color:#ccc !important;">Нажимая «Войти», вы соглашаетесь с условиями сервиса.</p>
+  </main>
+
+  <!-- Панель заметок -->
+  <main class="notes-card" id="notesCard" style="display:none; position:relative; z-index:20; max-width:520px; margin:60px auto; padding:24px; background:#18181b !important; border:1px solid #444; border-radius:18px; color:#fff !important; font-family:'Inter',sans-serif; box-shadow:0 20px 60px rgba(0,0,0,0.9);">
+    <div class="logo" style="text-align:center;">
+      <div class="logo-mark" style="margin:0 auto 12px; color:#fff;">📝</div>
+      <h1 style="margin:0 0 6px; color:#fff !important;">Мои заметки</h1>
+      <p class="subtitle" id="userEmailDisplay" style="color:#bbb !important; font-size:13px;">Вы вошли как ...</p>
+    </div>
+
+    <div class="note-form" style="margin-top:20px; display:flex; flex-direction:column; gap:10px;">
+      <textarea id="noteInput" placeholder="Напишите что-нибудь..." rows="3"
+        style="width:100%; box-sizing:border-box; padding:12px; border-radius:10px; border:1px solid #666 !important; background:#2a2a2e !important; color:#fff !important; font-family:'Inter',sans-serif; font-size:14px; resize:vertical;"></textarea>
+      <button class="btn btn-primary" id="btnAddNote"
+        style="padding:12px; border-radius:10px; border:none; background:#e53935 !important; color:#fff !important; font-weight:600; cursor:pointer; font-size:15px;">Добавить заметку</button>
+    </div>
+
+    <div class="notes-list" id="notesList" style="margin-top:18px; color:#fff !important;">
+      <!-- Заметки загружаются сюда -->
+    </div>
+
+    <button class="btn btn-secondary" id="btnLogout"
+      style="margin-top:16px; width:100%; padding:12px; border-radius:10px; border:1px solid #888 !important; background:#333 !important; color:#fff !important; cursor:pointer; font-size:14px;">Выйти</button>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { 
+      getAuth, GoogleAuthProvider, GithubAuthProvider, OAuthProvider, 
+      signInWithPopup, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+      signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import { 
+      getFirestore, collection, addDoc, getDocs, query, where,
+      serverTimestamp, deleteDoc, doc
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBwnJzdrFm9q_-jrtHIU7el9mh3sKcrQ7Y",
+      authDomain: "ricardo-baf80.firebaseapp.com",
+      databaseURL: "https://ricardo-baf80-default-rtdb.firebaseio.com",
+      projectId: "ricardo-baf80",
+      storageBucket: "ricardo-baf80.firebasestorage.app",
+      messagingSenderId: "340720010609",
+      appId: "1:340720010609:web:3f4d6ee7f9f699896ae2d0",
+      measurementId: "G-BPXVGCN2L1"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.firebaseAuth = auth;
+    window.firebaseDb = db;
+    window.firebaseProviders = { GoogleAuthProvider, GithubAuthProvider, OAuthProvider };
+    window.firebaseSignIn = signInWithPopup;
+    window.firebaseCreateUser = createUserWithEmailAndPassword;
+    window.firebaseSignInEmail = signInWithEmailAndPassword;
+    window.firebaseSignOut = signOut;
+    window.firebaseOnAuthStateChanged = onAuthStateChanged;
+
+    window.fsCollection = collection;
+    window.fsAddDoc = addDoc;
+    window.fsGetDocs = getDocs;
+    window.fsQuery = query;
+    window.fsWhere = where;
+    window.fsServerTimestamp = serverTimestamp;
+    window.fsDeleteDoc = deleteDoc;
+    window.fsDoc = doc;
+
+    const ricardoBg = document.getElementById('ricardoBg');
+    let danceTimer = null;
+
+    function startDance() {
+      if (!ricardoBg) return;
+      ricardoBg.classList.add('dancing');
+      clearTimeout(danceTimer);
+      danceTimer = setTimeout(() => ricardoBg.classList.remove('dancing'), 3000);
+    }
+
+    if (ricardoBg) {
+      ricardoBg.addEventListener('click', startDance);
+      ricardoBg.addEventListener('mouseenter', startDance);
+    }
+
+    function showToast(message) {
+      const toast = document.createElement('div');
+      toast.textContent = message;
+      toast.style.cssText = `
+        position: fixed; top: 24px; left: 50%; transform: translateX(-50%) translateY(-20px);
+        background: rgba(30,30,30,.95); color:#fff; padding:12px 20px; border-radius:10px;
+        border:1px solid rgba(255,255,255,.15); font-family:'Inter',sans-serif; font-size:14px;
+        z-index:9999; opacity:0; transition:opacity .3s ease, transform .3s ease;
+        box-shadow:0 10px 30px rgba(0,0,0,.5);
+      `;
+      document.body.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateX(-50%) translateY(0)';
+      });
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(-50%) translateY(-20px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2500);
+    }
+
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const btnLogin = document.getElementById('btnLogin');
+    const btnRegister = document.getElementById('btnRegister');
+
+    function handleAuthError(error) {
+      console.error("Auth error:", error);
+      let msg = error.message || 'Неизвестная ошибка';
+      if (error.code === 'auth/invalid-email') msg = 'Некорректная почта';
+      if (error.code === 'auth/user-not-found') msg = 'Пользователь не найден';
+      if (error.code === 'auth/wrong-password') msg = 'Неверный пароль';
+      if (error.code === 'auth/email-already-in-use') msg = 'Эта почта уже зарегистрирована';
+      if (error.code === 'auth/weak-password') msg = 'Пароль слишком простой (мин. 6 символов)';
+      if (error.code === 'auth/unauthorized-domain') msg = 'Домен не авторизован в Firebase';
+      showToast(`Ошибка: ${msg}`);
+    }
+
+    if (btnLogin) {
+      btnLogin.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const email = emailInput.value.trim();
+        const password = passwordInput.value;
+        if (!email || !password) return showToast('Заполните почту и пароль');
+        try {
+          const result = await window.firebaseSignInEmail(window.firebaseAuth, email, password);
+          showToast(`Успешный вход: ${result.user.email}`);
+          startDance();
+        } catch (error) {
+          handleAuthError(error);
+        }
+      });
+    }
+
+    if (btnRegister) {
+      btnRegister.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const email = emailInput.value.trim();
+        const password = passwordInput.value;
+        if (!email || !password) return showToast('Заполните почту и пароль');
+        try {
+          const result = await window.firebaseCreateUser(window.firebaseAuth, email, password);
+          showToast(`Аккаунт создан: ${result.user.email}`);
+          startDance();
+        } catch (error) {
+          handleAuthError(error);
+        }
+      });
+    }
+
+    const socialButtons = document.querySelectorAll('.social-buttons .btn');
+    socialButtons.forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const providerName = btn.dataset.provider;
+        if (!providerName) return;
+        let provider;
+        if (providerName === "Google") provider = new window.firebaseProviders.GoogleAuthProvider();
+        else if (providerName === "GitHub") provider = new window.firebaseProviders.GithubAuthProvider();
+        else if (providerName === "Apple") provider = new window.firebaseProviders.OAuthProvider('apple.com');
+        if (!provider) return;
+        try {
+          const result = await window.firebaseSignIn(window.firebaseAuth, provider);
+          showToast(`Привет, ${result.user.displayName || result.user.email}!`);
+          startDance();
+        } catch (error) {
+          console.error("Ошибка входа:", error.message);
+          let msg = error.message;
+          if (error.code === 'auth/popup-blocked') msg = 'Браузер заблокировал окно';
+          if (error.code === 'auth/operation-not-allowed') msg = `Включите ${providerName} в Firebase`;
+          if (error.code === 'auth/account-exists-with-different-credential') msg = 'Аккаунт с такой почтой уже существует';
+          if (error.code === 'auth/unauthorized-domain') msg = 'Домен не авторизован в Firebase';
+          showToast(`Ошибка: ${msg}`);
+        }
+      });
+    });
+
+    const loginCard = document.getElementById('loginCard');
+    const notesCard = document.getElementById('notesCard');
+    const userEmailDisplay = document.getElementById('userEmailDisplay');
+    const noteInput = document.getElementById('noteInput');
+    const btnAddNote = document.getElementById('btnAddNote');
+    const notesList = document.getElementById('notesList');
+    const btnLogout = document.getElementById('btnLogout');
+
+    let currentUser = null;
+
+    async function loadNotes() {
+      if (!currentUser) return;
+      notesList.innerHTML = '<p style="opacity:.7;text-align:center;font-size:13px;color:#fff;">Загрузка...</p>';
+      try {
+        const q = window.fsQuery(
+          window.fsCollection(window.firebaseDb, 'notes'),
+          window.fsWhere('uid', '==', currentUser.uid)
+        );
+        const snapshot = await window.fsGetDocs(q);
+        const notes = [];
+        snapshot.forEach((docSnap) => {
+          notes.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        notes.sort((a, b) => {
+          const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+          const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+          return tb - ta;
+        });
+        notesList.innerHTML = '';
+        if (notes.length === 0) {
+          notesList.innerHTML = '<p style="opacity:.8;text-align:center;font-size:13px;color:#fff;">Заметок пока нет. Напишите первую!</p>';
+          return;
+        }
+        notes.forEach((note) => {
+          const noteEl = document.createElement('div');
+          noteEl.style.cssText = `
+            background:#2a2a2e; border:1px solid #555; border-radius:10px;
+            padding:12px 14px; margin-bottom:10px; color:#fff;
+            font-family:'Inter',sans-serif; font-size:14px;
+            display:flex; justify-content:space-between; align-items:flex-start; gap:10px;
+          `;
+          const textSpan = document.createElement('span');
+          textSpan.textContent = note.text || '';
+          textSpan.style.whiteSpace = 'pre-wrap';
+          textSpan.style.flex = '1';
+          textSpan.style.color = '#fff';
+
+          const delBtn = document.createElement('button');
+          delBtn.textContent = '✕';
+          delBtn.title = 'Удалить';
+          delBtn.style.cssText = `
+            background:transparent; border:none; color:#ff6b6b;
+            cursor:pointer; font-size:16px; padding:0 4px; flex-shrink:0;
+          `;
+          delBtn.addEventListener('click', async () => {
+            try {
+              await window.fsDeleteDoc(window.fsDoc(window.firebaseDb, 'notes', note.id));
+              noteEl.remove();
+              showToast('Заметка удалена');
+            } catch (err) {
+              console.error(err);
+              showToast('Не удалось удалить');
+            }
+          });
+          noteEl.appendChild(textSpan);
+          noteEl.appendChild(delBtn);
+          notesList.appendChild(noteEl);
+        });
+      } catch (err) {
+        console.error('Ошибка загрузки заметок:', err);
+        notesList.innerHTML = `<p style="color:#ff6b6b;text-align:center;font-size:13px;">Ошибка загрузки: ${err.message}</p>`;
+      }
+    }
+
+    if (btnAddNote) {
+      btnAddNote.addEventListener('click', async () => {
+        if (!currentUser) return showToast('Сначала войдите');
+        const text = noteInput.value.trim();
+        if (!text) return showToast('Напишите что-нибудь');
+        try {
+          await window.fsAddDoc(window.fsCollection(window.firebaseDb, 'notes'), {
+            uid: currentUser.uid,
+            email: currentUser.email || '',
+            text: text,
+            createdAt: window.fsServerTimestamp()
+          });
+          noteInput.value = '';
+          showToast('Заметка добавлена');
+          await loadNotes();
+        } catch (err) {
+          console.error('Ошибка добавления:', err);
+          showToast(`Не удалось сохранить: ${err.message}`);
+        }
+      });
+    }
+
+    if (btnLogout) {
+      btnLogout.addEventListener('click', async () => {
+        await window.firebaseSignOut(window.firebaseAuth);
+        showToast('Вы вышли');
+      });
+    }
+
+    window.firebaseOnAuthStateChanged(window.firebaseAuth, (user) => {
+      console.log('Auth state changed:', user ? user.email : 'null');
+      currentUser = user;
+      if (user) {
+        loginCard.style.display = 'none';
+        notesCard.style.display = 'block';
+        userEmailDisplay.textContent = `Вы вошли как ${user.email || user.displayName || 'пользователь'}`;
+        loadNotes();
+      } else {
+        loginCard.style.display = 'block';
+        notesCard.style.display = 'none';
+        notesList.innerHTML = '';
+      }
+    });
+  </script>
+</body>
+</html>
